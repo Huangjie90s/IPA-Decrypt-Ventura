@@ -83,7 +83,7 @@
       "path": "apps/macos/ThirdPartySource/UnfairPlay",
       "revision": "d7503082a59e3dcfdd3ea7a70434dcecaaaf07df",
       "license": "MIT AND Apache-2.0",
-      "tree_sha256": "8d3816b9fcbed22f84f15e24975633e50c2a39cabebb3fdf2ca83b0e3063a025",
+      "tree_sha256": "cb0b681f60827e7d6f3001ab966d4ec4916758e0f0935a672285adc9f6ff70ee",
       "files": 245,
       "excluded": []
     }

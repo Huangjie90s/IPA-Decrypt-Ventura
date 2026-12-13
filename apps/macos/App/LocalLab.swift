@@ -1306,10 +1306,30 @@ struct AccountBook: Codable {
         return FileManager.default.fileExists(atPath: file.path) ? file : nil
     }
 
+    func prepareRedacted(_ job: LocalJob) async throws -> URL {
+        guard let source = artifact(job, clear: true) else { throw LabError("解密后的 IPA 不在设备上。") }
+        let destination = redactedPath(for: job)
+        if let sourceDate = try? source.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+           let destinationDate = try? destination.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+           destinationDate >= sourceDate {
+            return destination
+        }
+        try await Task.detached(priority: .userInitiated) {
+            try FairPlay.removingAccountData(source: source, destination: destination)
+        }.value
+        return destination
+    }
+
     private func path(for job: LocalJob, clear: Bool) -> URL {
         let safe = String(job.name.prefix(80).map { "/\\:".contains($0) || $0.isNewline ? "_" : $0 })
         return jobFolder(job)
             .appendingPathComponent((safe.isEmpty ? "App" : safe) + (clear ? "-decrypted.ipa" : ".ipa"))
+    }
+
+    private func redactedPath(for job: LocalJob) -> URL {
+        let safe = String(job.name.prefix(80).map { "/\\:".contains($0) || $0.isNewline ? "_" : $0 })
+        return jobFolder(job)
+            .appendingPathComponent((safe.isEmpty ? "App" : safe) + "-decrypted-redacted.ipa")
     }
 
     private func jobFolder(_ job: LocalJob) -> URL {

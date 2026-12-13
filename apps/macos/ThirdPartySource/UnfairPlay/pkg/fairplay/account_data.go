@@ -14,8 +14,10 @@ import (
 // identify the Store account. iTunesMetadata.plist carries the Apple ID
 // written by downloaders and the purchaser record from the App Store.
 var storeMetadataAccountKeys = []string{
-	"apple-id", "appleId", "AppleID", "userName", "UserName",
-	"purchaserID", "DSPersonID", "dsPersonId", "AltDSID", "altDsid", "FamilyID", "familyId",
+	"apple-id", "appleId", "AppleID", "userName", "UserName", "playlistName",
+	"firstName", "FirstName", "lastName", "LastName",
+	"purchaserID", "PurchaserID", "downloaderID", "DownloaderID",
+	"DSPersonID", "dsPersonId", "AltDSID", "altDsid", "FamilyID", "familyId",
 }
 
 const (

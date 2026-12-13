@@ -22,6 +22,12 @@ enum FairPlay {
     private static let cpuARM64: UInt32 = 0x0100000c
     private static let cpuARM64_32: UInt32 = 0x0200000c
     private static let pageSize = 4096
+    private static let storeMetadataMember = "iTunesMetadata.plist"
+    private static let maxStoreMetadataBytes = 16 * 1024 * 1024
+    private static let accountMetadataKeys: Set<String> = [
+        "apple-id", "appleid", "username", "playlistname", "firstname", "lastname",
+        "purchaserid", "downloaderid", "dspersonid", "altdsid", "familyid", "accountinfo",
+    ]
 
     private struct Slice {
         let base, offset, size, cryptID: Int
@@ -118,6 +124,114 @@ enum FairPlay {
         }
         guard changed > 0 else { throw LabError("没有找到需要解密的 ARM Mach-O。") }
         try FileManager.default.moveItem(at: result, to: destination)
+    }
+
+    static func removingAccountData(source: URL, destination: URL) throws {
+        let fileManager = FileManager.default
+        guard source.standardizedFileURL != destination.standardizedFileURL else {
+            throw LabError("脱敏输出不能覆盖当前解密包。")
+        }
+        let scoped = destination.startAccessingSecurityScopedResource()
+        defer { if scoped { destination.stopAccessingSecurityScopedResource() } }
+        let input = try Archive(url: source, accessMode: .read)
+        var entries = [String: Entry]()
+        for entry in input {
+            guard entries.updateValue(entry, forKey: entry.path) == nil else {
+                throw LabError("IPA 里有重复的文件路径。")
+            }
+        }
+        let temporary = destination.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+        try fileManager.createDirectory(at: temporary, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: temporary) }
+        let result = temporary.appendingPathComponent("redacted.ipa")
+        let output = try Archive(url: result, accessMode: .create)
+        let staged = temporary.appendingPathComponent("member")
+        for entry in input {
+            try Task.checkCancellation()
+            guard !entry.path.hasPrefix("/"),
+                  !entry.path.contains("\\"),
+                  !entry.path.split(separator: "/").contains("..") else {
+                throw LabError("IPA 包含不安全的文件路径。")
+            }
+            if isLicenseMember(entry.path) { continue }
+            if entry.path.caseInsensitiveCompare(storeMetadataMember) == .orderedSame {
+                guard entry.type == .file else { continue }
+                if let metadata = try scrubStoreMetadata(entry, archive: input) {
+                    try output.addEntry(
+                        with: entry.path, type: .file, uncompressedSize: Int64(metadata.count),
+                        modificationDate: entry.fileAttributes[.modificationDate] as? Date ?? .now,
+                        permissions: entry.fileAttributes[.posixPermissions] as? UInt16,
+                        compressionMethod: .deflate
+                    ) { position, size in
+                        metadata.subdata(in: Int(position)..<(Int(position) + size))
+                    }
+                }
+                continue
+            }
+            if entry.type == .directory {
+                try output.addEntry(with: entry.path, type: .directory, uncompressedSize: Int64(0)) { _, _ in Data() }
+                continue
+            }
+            if entry.type == .symlink {
+                let target = try read(entry, archive: input, max: 64 * 1024)
+                try output.addEntry(with: entry.path, type: .symlink, uncompressedSize: Int64(target.count)) { position, size in
+                    target.subdata(in: Int(position)..<(Int(position) + size))
+                }
+                continue
+            }
+            guard try input.extract(entry, to: staged) == entry.checksum else {
+                throw LabError("IPA 文件 CRC 校验失败。")
+            }
+            defer { try? fileManager.removeItem(at: staged) }
+            let handle = try FileHandle(forReadingFrom: staged)
+            defer { try? handle.close() }
+            guard let size = Int(exactly: entry.uncompressedSize) else {
+                throw LabError("IPA 文件尺寸无效。")
+            }
+            let file = MachOFile(handle: handle, count: size)
+            try output.addEntry(
+                with: entry.path, type: .file, uncompressedSize: Int64(size),
+                modificationDate: entry.fileAttributes[.modificationDate] as? Date ?? .now,
+                permissions: entry.fileAttributes[.posixPermissions] as? UInt16,
+                compressionMethod: .deflate
+            ) { position, size in
+                try Task.checkCancellation()
+                return try file.read(at: Int(position), length: size)
+            }
+        }
+        if fileManager.fileExists(atPath: destination.path) {
+            _ = try fileManager.replaceItemAt(destination, withItemAt: result)
+        } else {
+            try fileManager.moveItem(at: result, to: destination)
+        }
+    }
+
+    private static func isLicenseMember(_ path: String) -> Bool {
+        path.split(separator: "/").contains {
+            String($0).caseInsensitiveCompare("SC_Info") == .orderedSame
+        }
+    }
+
+    private static func scrubStoreMetadata(_ entry: Entry, archive: Archive) throws -> Data? {
+        guard entry.uncompressedSize <= UInt64(maxStoreMetadataBytes) else { return nil }
+        let data = try read(entry, archive: archive, max: maxStoreMetadataBytes)
+        guard var metadata = try? PropertyListSerialization.propertyList(
+            from: data, options: [], format: nil
+        ) as? [String: Any] else { return nil }
+        for key in Array(metadata.keys) where accountMetadataKeys.contains(key.lowercased()) {
+            metadata.removeValue(forKey: key)
+        }
+        for key in Array(metadata.keys) {
+            guard key.caseInsensitiveCompare("com.apple.iTunesStore.downloadInfo") == .orderedSame,
+                  var download = metadata[key] as? [String: Any] else { continue }
+            for field in Array(download.keys) where field.caseInsensitiveCompare("accountInfo") == .orderedSame {
+                download.removeValue(forKey: field)
+            }
+            metadata[key] = download
+        }
+        let format: PropertyListSerialization.PropertyListFormat =
+            data.starts(with: Data("bplist00".utf8)) ? .binary : .xml
+        return try? PropertyListSerialization.data(fromPropertyList: metadata, format: format, options: 0)
     }
 
     private static func read(_ entry: Entry, archive: Archive, max: Int) throws -> Data {

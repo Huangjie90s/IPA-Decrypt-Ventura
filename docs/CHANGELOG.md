@@ -1,5 +1,9 @@
 # 更新记录
 
+## 未发布
+
+- 处理 [#11](https://github.com/Re13orn/IPA-Decrypt/issues/11)：导出解密 IPA 时可选择生成脱敏副本，移除全部 `SC_Info` 并清除 `iTunesMetadata.plist` 中的 Apple ID、账户、购买者和下载者标识；默认导出、原始 IPA 与独立 `_MASReceipt` 保持不变。
+
 ## v1.2.6 · macOS 1.2.5 (17) / iOS 1.1.4 (14)
 
 - 修复下载进度在并行传输回退到单连接时倒退，以及传输结束后短暂闪回“正在获取下载信息”的问题。

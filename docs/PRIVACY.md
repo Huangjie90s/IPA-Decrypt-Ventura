@@ -17,6 +17,12 @@
 
 账户标签用于整理凭据记录，实际匹配结果由许可证校验确定。
 
+## 解密 IPA 脱敏
+
+App Store 下载的原 IPA 可能包含购买账户信息。导出解密 IPA 时可选择生成脱敏副本，移除 App 包及嵌套扩展、Framework 中的 `SC_Info`，并清除 `iTunesMetadata.plist` 中的 Apple ID、账户名及购买者／下载者标识。默认导出和原始 IPA 保持不变。
+
+`iTunesMetadata.plist` 位于 IPA 顶层，不属于 App 运行资源；`SC_Info` 在 FairPlay 解密完成后也不再供重签名版本使用。独立的 `_MASReceipt` 收据不会被删除。输出 IPA 仍需按目标设备重新签名。
+
 ## 局域网分享
 
 开启网页分享后，持有分享地址且网络可达的访问者可以下载选中的 IPA。分享完成后应停止服务。当前分享功能的访问控制与链接时效仍待完善。

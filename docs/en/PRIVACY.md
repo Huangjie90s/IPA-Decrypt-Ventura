@@ -17,6 +17,12 @@ Private files use atomic writes and platform file-protection options. Mac privat
 
 Account labels organize records. License verification determines whether credentials match.
 
+## Decrypted IPA redaction
+
+An IPA downloaded from the App Store can contain purchaser metadata. When exporting a decrypted IPA, you can create a redacted copy that removes `SC_Info` from the app and every nested extension or framework, and clears Apple ID, account-name, purchaser, and downloader fields from `iTunesMetadata.plist`. The default export and original IPA remain unchanged.
+
+`iTunesMetadata.plist` is package-level metadata and is not required at runtime. After FairPlay decryption, `SC_Info` is not used by a re-signed app. The separate `_MASReceipt` receipt is retained. Output IPAs still require signing for the target device.
+
 ## Local-network sharing
 
 When web sharing is enabled, anyone who has the URL and can reach the service over the network can download the selected IPA. Stop the service when finished. Access controls and link expiration need further work.

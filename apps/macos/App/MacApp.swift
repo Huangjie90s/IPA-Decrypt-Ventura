@@ -464,7 +464,9 @@ struct VersionSelection: Identifiable { let app: AppResult; let versions: StoreV
     private func historyActions(_ job: LocalJob) -> some View {
         HStack(spacing: 10) {
             if let decrypted = model.artifact(job, clear: true) {
-                Button(L10n.text("导出解密版"), systemImage: "square.and.arrow.up") { export(decrypted) }.buttonStyle(.borderedProminent).disabled(model.action != nil)
+                Button(L10n.text("导出解密版"), systemImage: "square.and.arrow.up") {
+                    export(decrypted, allowAccountDataRemoval: true)
+                }.buttonStyle(.borderedProminent).disabled(model.action != nil)
             } else if model.artifact(job, clear: false) != nil {
                 if model.hasCredentials(for: job) {
                     Button(L10n.text(job.state == .failed ? "重试解密" : "解密 IPA"), systemImage: "lock.open") { queue.enqueueDecryption(job) }.buttonStyle(.borderedProminent)
@@ -484,6 +486,7 @@ struct VersionSelection: Identifiable { let app: AppResult; let versions: StoreV
                 if let original = model.artifact(job, clear: false) { Button(L10n.text("导出原始包")) { export(original) } }
                 if let decrypted = model.artifact(job, clear: true) {
                     Button(L10n.text("网页下载")) { share(decrypted) }
+                    Button(L10n.text("网页下载脱敏版")) { shareRedacted(job) }
                     Button(L10n.text("在 Finder 中显示")) { NSWorkspace.shared.activateFileViewerSelecting([decrypted]) }
                     if model.hasCredentials(for: job) { Button(L10n.text("重新解密")) { queue.enqueueDecryption(job) } }
                 }
@@ -649,15 +652,33 @@ struct VersionSelection: Identifiable { let app: AppResult; let versions: StoreV
             feedback = queue.storageProblem ?? "已加入导入队列。"
         }
     }
-    private func export(_ url: URL) {
+    private func export(_ url: URL, allowAccountDataRemoval: Bool = false) {
         let panel = NSSavePanel(); panel.nameFieldStringValue = url.lastPathComponent
+        let removeAccountData = NSButton(checkboxWithTitle: L10n.text("移除 App Store 账户信息"), target: nil, action: nil)
+        removeAccountData.state = .off
+        removeAccountData.toolTip = L10n.text("移除 SC_Info，并清除 iTunesMetadata.plist 中的账户标识；原始解密包不变。")
+        if allowAccountDataRemoval {
+            panel.accessoryView = removeAccountData
+        }
         if panel.runModal() == .OK, let destination = panel.url {
+            let redact = allowAccountDataRemoval && removeAccountData.state == .on
             run("正在导出 IPA") {
                 do {
-                    try await Task.detached(priority: .userInitiated) { try IPAFileExporter.copy(from: url, to: destination) }.value
-                    feedback = "已导出 “" + destination.lastPathComponent + "”。"
+                    try await Task.detached(priority: .userInitiated) {
+                        if redact { try FairPlay.removingAccountData(source: url, destination: destination) }
+                        else { try IPAFileExporter.copy(from: url, to: destination) }
+                    }.value
+                    feedback = redact
+                        ? L10n.format("已导出脱敏 IPA “{0}”。", [destination.lastPathComponent])
+                        : "已导出 “" + destination.lastPathComponent + "”。"
                 } catch { throw LabError("无法导出文件，请检查目标位置和剩余存储。") }
             }
+        }
+    }
+    private func shareRedacted(_ job: LocalJob) {
+        run("正在生成脱敏 IPA") {
+            let url = try await model.prepareRedacted(job)
+            share(url)
         }
     }
     private func share(_ url: URL) {

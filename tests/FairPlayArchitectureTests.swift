@@ -24,6 +24,19 @@ import ZIPFoundation
                               pageIndex: 5, plaintext: plaintext)
         let nestedARMv7 = makeSlice(cpu: cpuARM, subtype: 9, record: armRecord, work: work,
                                     pageIndex: 1, plaintext: plaintext)
+        let storeMetadata = Data("""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <plist version="1.0"><dict>
+        <key>apple-id</key><string>buyer@example.com</string>
+        <key>userName</key><string>Buyer Name</string>
+        <key>playlistName</key><string>Buyer Name</string>
+        <key>itemName</key><string>Synthetic App</string>
+        <key>com.apple.iTunesStore.downloadInfo</key><dict>
+        <key>accountInfo</key><dict><key>AppleID</key><string>buyer@example.com</string></dict>
+        <key>purchaseDate</key><string>2026-12-13T10:00:00Z</string>
+        </dict>
+        </dict></plist>
+        """.utf8)
         let executable = makeFatMachO(armv7: armv7, arm64: arm64)
         let supf = makeSUPF(entries: [(cpuARM, 9, armRecord), (cpuARM64, 0, arm64Record)])
         let nestedSUPF = makeSUPF(entries: [(cpuARM, 9, armRecord)])
@@ -40,6 +53,7 @@ import ZIPFoundation
             "Payload/Test.app/PlugIns/Legacy.appex/Legacy": nestedARMv7,
             "Payload/Test.app/PlugIns/Legacy.appex/SC_Info/Legacy.sinf": sinf,
             "Payload/Test.app/PlugIns/Legacy.appex/SC_Info/Legacy.supf": nestedSUPF,
+            "iTunesMetadata.plist": storeMetadata,
             "Payload/Test.app/resource.txt": Data("unchanged".utf8),
         ])
 
@@ -53,9 +67,36 @@ import ZIPFoundation
         let decryptedNested = try read("Payload/Test.app/PlugIns/Legacy.appex/Legacy", from: result)
         precondition(decryptedNested[thinARMv7CryptID..<(thinARMv7CryptID + 4)].allSatisfy { $0 == 0 })
         precondition(decryptedNested[pageSize..<(2 * pageSize)] == plaintext)
-        let resource = try read("Payload/Test.app/resource.txt", from: result)
+        precondition(result.contains { entry in
+            entry.path.split(separator: "/").contains {
+                String($0).caseInsensitiveCompare("SC_Info") == .orderedSame
+            }
+        })
+        let originalMetadata = try read("iTunesMetadata.plist", from: result)
+        precondition(originalMetadata.contains(Data("buyer@example.com".utf8)))
+
+        let redacted = directory.appendingPathComponent("redacted.ipa")
+        try FairPlay.removingAccountData(source: output, destination: redacted)
+        let redactedArchive = try Archive(url: redacted, accessMode: .read)
+        precondition(!redactedArchive.contains { entry in
+            entry.path.split(separator: "/").contains {
+                String($0).caseInsensitiveCompare("SC_Info") == .orderedSame
+            }
+        })
+        let scrubbedMetadata = try read("iTunesMetadata.plist", from: redactedArchive)
+        let metadata = try PropertyListSerialization.propertyList(
+            from: scrubbedMetadata, options: [], format: nil
+        ) as? [String: Any]
+        precondition(metadata?["apple-id"] == nil)
+        precondition(metadata?["userName"] == nil)
+        precondition(metadata?["playlistName"] == nil)
+        precondition(metadata?["itemName"] as? String == "Synthetic App")
+        let download = metadata?["com.apple.iTunesStore.downloadInfo"] as? [String: Any]
+        precondition(download?["accountInfo"] == nil)
+        precondition(download?["purchaseDate"] != nil)
+        let resource = try read("Payload/Test.app/resource.txt", from: redactedArchive)
         precondition(resource == Data("unchanged".utf8))
-        print("PASS FairPlay: universal and nested ARMv7 images decrypt with architecture-specific SUPF records")
+        print("PASS FairPlay: ARMv7 decryption and optional account-data redaction")
     }
 
     private static let armv7Base = 0x1000

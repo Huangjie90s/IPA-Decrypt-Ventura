@@ -17,6 +17,8 @@ const syntheticStoreMetadata = `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>apple-id</key><string>buyer@example.com</string>
 <key>userName</key><string>buyer@example.com</string>
+<key>playlistName</key><string>Buyer Name</string>
+<key>firstName</key><string>Buyer</string>
 <key>itemName</key><string>Test</string>
 <key>bundleShortVersionString</key><string>1.0</string>
 <key>com.apple.iTunesStore.downloadInfo</key><dict>
@@ -183,6 +185,7 @@ func checkScrubbedMetadata(t *testing.T, data []byte) {
 	}
 	download := metadata["com.apple.iTunesStore.downloadInfo"].(map[string]any)
 	if metadata["itemName"] != "Test" || metadata["bundleShortVersionString"] != "1.0" ||
+		metadata["playlistName"] != nil || metadata["firstName"] != nil ||
 		download["accountInfo"] != nil || download["purchaseDate"] == nil {
 		t.Fatalf("metadata %v", metadata)
 	}
@@ -205,7 +208,7 @@ func TestDecryptStripAccountData(t *testing.T) {
 	if result.EncryptedImages != 2 {
 		t.Fatalf("result %+v", result)
 	}
-	checkAccountData(t, result, report, 4, 3)
+	checkAccountData(t, result, report, 4, 5)
 	f.checkNonMetadataMembers(t, members, names)
 	checkScrubbedMetadata(t, members[storeMetadataMember])
 	if !bytes.HasPrefix(members[storeMetadataMember], []byte("<?xml")) {
@@ -253,7 +256,7 @@ func TestDecryptStripAccountDataBinaryMetadata(t *testing.T) {
 	}
 	f := newStripFixture(t, binaryMetadata)
 	result, members, names, report := f.decryptStripped(t)
-	checkAccountData(t, result, report, 4, 3)
+	checkAccountData(t, result, report, 4, 5)
 	f.checkNonMetadataMembers(t, members, names)
 	got := members[storeMetadataMember]
 	if !bytes.HasPrefix(got, []byte("bplist00")) {

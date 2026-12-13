@@ -12,6 +12,7 @@
 - **Historical versions** — get older versions available from App Store.
 - **Reusable credentials** — extract once, decrypt more apps and versions with matching licenses.
 - **Two routes** — use a local Mac model without a jailbroken iPhone, or import credentials from a jailbroken device into the iOS app.
+- **Optional clean exports** — create a redacted decrypted IPA without changing the default export or original download.
 
 See the [credential guide](docs/en/CREDENTIALS.md) for setup and compatibility.
 

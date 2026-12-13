@@ -73,6 +73,12 @@ import UniformTypeIdentifiers
         var version: String? = nil
         var job: LocalJob? = nil
     }
+    private struct DecryptedExportChoice {
+        enum Destination { case share, web }
+        let job: LocalJob
+        let decrypted: URL
+        let destination: Destination
+    }
     @State private var pendingStoreIntent: StoreIntent?
     @State private var accountsFor: Flow?
     @State private var importing = false
@@ -84,6 +90,7 @@ import UniformTypeIdentifiers
     @State private var versionApp: AppResult?
     @State private var sharing: ShareFile?
     @State private var webSharing: ShareFile?
+    @State private var decryptedExport: DecryptedExportChoice?
     @State private var acquire: AppResult?
     @State private var acquiringFor: LocalJob?
     @State private var deleting: LocalJob?
@@ -153,6 +160,21 @@ import UniformTypeIdentifiers
         }
         .sheet(item: $sharing, onDismiss: presentPendingCredential) { SharedIPA(file: $0.url) }
         .sheet(item: $webSharing, onDismiss: presentPendingCredential) { WebShareSheet(file: $0.url) }
+        .confirmationDialog(
+            L10n.text("解密 IPA 的账户信息"),
+            isPresented: Binding(get: { decryptedExport != nil }, set: { if !$0 { decryptedExport = nil } }),
+            presenting: decryptedExport
+        ) { choice in
+            Button(L10n.text("保留账户信息")) {
+                finishExport(choice, url: choice.decrypted)
+            }
+            Button(L10n.text("移除账户信息")) {
+                exportRedacted(choice)
+            }
+            Button(L10n.text("取消"), role: .cancel) { decryptedExport = nil }
+        } message: { _ in
+            Text(L10n.text("脱敏版会移除 SC_Info 和 iTunesMetadata.plist 中的账户标识，需要重新签名后安装。原始解密包不变。"))
+        }
         .nativeFileImporter(isPresented: $importing) { url in
             let previous = importingFor
             importingFor = nil
@@ -398,6 +420,28 @@ import UniformTypeIdentifiers
     }
     private func showHistory() { historyFilter = .all; historyQuery = ""; page = 1 }
 
+    private func chooseExport(_ job: LocalJob, decrypted: URL, destination: DecryptedExportChoice.Destination) {
+        decryptedExport = DecryptedExportChoice(job: job, decrypted: decrypted, destination: destination)
+    }
+
+    private func exportRedacted(_ choice: DecryptedExportChoice) {
+        run("正在生成脱敏 IPA") {
+            let url = try await model.prepareRedacted(choice.job)
+            finishExport(choice, url: url)
+        }
+    }
+
+    private func finishExport(_ choice: DecryptedExportChoice, url: URL) {
+        decryptedExport = nil
+        Task { @MainActor in
+            await Task.yield()
+            switch choice.destination {
+            case .share: sharing = ShareFile(url: url)
+            case .web: webSharing = ShareFile(url: url)
+            }
+        }
+    }
+
     private func historyRow(_ job: LocalJob) -> some View {
         let original = model.artifact(job, clear: false)
         let decrypted = model.artifact(job, clear: true)
@@ -418,8 +462,12 @@ import UniformTypeIdentifiers
                 if !active {
                     Menu {
                         if let decrypted {
-                            Button(L10n.text("导出解密版"), systemImage: "square.and.arrow.up") { sharing = ShareFile(url: decrypted) }
-                            Button(L10n.text("网页下载"), systemImage: "network") { webSharing = ShareFile(url: decrypted) }
+                            Button(L10n.text("导出解密版"), systemImage: "square.and.arrow.up") {
+                                chooseExport(job, decrypted: decrypted, destination: .share)
+                            }
+                            Button(L10n.text("网页下载"), systemImage: "network") {
+                                chooseExport(job, decrypted: decrypted, destination: .web)
+                            }
                         }
                         if let original {
                             Button(L10n.text("导出原始包"), systemImage: "doc.zipper") { sharing = ShareFile(url: original) }
@@ -467,7 +515,9 @@ import UniformTypeIdentifiers
             }
             if !active {
                 if let decrypted {
-                    recordAction("共享解密版", "square.and.arrow.up") { sharing = ShareFile(url: decrypted) }
+                    recordAction("共享解密版", "square.and.arrow.up") {
+                        chooseExport(job, decrypted: decrypted, destination: .share)
+                    }
                 } else if original != nil, job.state == .failed || job.state == .imported {
                     if model.hasCredentials(for: job) {
                         recordAction(job.state == .failed ? "重试解密" : "解密 IPA", "lock.open") {
