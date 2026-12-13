@@ -6,10 +6,10 @@
 
 | Platform | Version | Download | Requirements |
 | --- | --- | --- | --- |
-| macOS | 1.2.4 | [Apple Silicon DMG](https://github.com/Re13orn/IPA-Decrypt/releases/download/v1.2.5/IPA-Decrypt-macOS-1.2.4-arm64.dmg) | Apple Silicon · macOS 15+ |
-| iOS | 1.1.3 | [Unsigned IPA](https://github.com/Re13orn/IPA-Decrypt/releases/download/v1.2.5/IPA-Decrypt-iOS-1.1.3-unsigned.ipa) | iOS 16+ · valid signing required |
+| macOS | 1.2.5 | [Apple Silicon DMG](https://github.com/Re13orn/IPA-Decrypt/releases/download/v1.2.6/IPA-Decrypt-macOS-1.2.5-arm64.dmg) | Apple Silicon · macOS 15+ |
+| iOS | 1.1.4 | [Unsigned IPA](https://github.com/Re13orn/IPA-Decrypt/releases/download/v1.2.6/IPA-Decrypt-iOS-1.1.4-unsigned.ipa) | iOS 16+ · valid signing required |
 
-The apps have independent version numbers. Release `v1.2.5` fixes download retry handling when Apple reports that the free-app license already exists.
+The apps have independent version numbers. Release `v1.2.6` adds ARMv7 FairPlay decryption for historical universal apps and stabilizes download progress and cancellation.
 
 ## Verify downloads
 
@@ -17,10 +17,10 @@ Download the asset and its release's `SHA256SUMS`. To verify a single file from 
 
 ```sh
 # Run in the download directory, with the checksum file for this release.
-grep 'IPA-Decrypt-macOS-1.2.4-arm64.dmg$' SHA256SUMS | shasum -a 256 -c -
+grep 'IPA-Decrypt-macOS-1.2.5-arm64.dmg$' SHA256SUMS | shasum -a 256 -c -
 ```
 
-For iOS, use the checksum file from `v1.2.5` and select `IPA-Decrypt-iOS-1.1.3-unsigned.ipa` instead.
+For iOS, use the checksum file from `v1.2.6` and select `IPA-Decrypt-iOS-1.1.4-unsigned.ipa` instead.
 
 ## macOS
 
@@ -61,12 +61,12 @@ See [known issues](KNOWN_ISSUES.md) for session failures and other limitations. 
 
 ## iOS App Store engine requirements
 
-iOS 1.1.3 (build 13) uses the TCI interpreter for the native App Store engine, avoiding dynamic executable-memory allocation. Its seven pinned native resource files are bundled and verified, so first sign-in no longer extracts them from a restore image on the device. Apple authentication still needs a network connection.
+iOS 1.1.4 (build 14) uses the TCI interpreter for the native App Store engine, avoiding dynamic executable-memory allocation. Its seven pinned native resource files are bundled and verified, so first sign-in no longer extracts them from a restore image on the device. Apple authentication still needs a network connection.
 
 The supported container environment is the maintained iAppVM project. iAppVM is based on LiveContainer, but compatibility does not extend to upstream LiveContainer or other forks.
 
 The maintainer confirmed successful sign-in in iAppVM. The original TrollStore / iOS 17.0 and LCSign device configurations reported in issues #4 and #3 still need retesting; full download and decryption acceptance is separate.
 
-`login/unicorn-executable-memory` applies to older JIT builds: update to iOS 1.1.3 first. `login/assets-bundle-*` identifies missing, corrupt or unreadable installation resources. SAP diagnostics distinguish runtime startup, initialization, service exchange and signing. Include the complete diagnostic code and installation method in reports, without passwords, verification codes or credentials.
+`login/unicorn-executable-memory` applies to older JIT builds: update to iOS 1.1.4 first. `login/assets-bundle-*` identifies missing, corrupt or unreadable installation resources. SAP diagnostics distinguish runtime startup, initialization, service exchange and signing. Include the complete diagnostic code and installation method in reports, without passwords, verification codes or credentials.
 
 Local IPA import, credential matching and decryption remain available independently of this login engine.

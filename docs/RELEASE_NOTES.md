@@ -1,41 +1,45 @@
-# IPA Decrypt · macOS 1.2.4 / iOS 1.1.3
+# IPA Decrypt · macOS 1.2.5 / iOS 1.1.4
 
-This release fixes the contradictory “license required” and “license already exists” state shown when retrying a free App Store download.
+This release adds FairPlay decryption for historical apps that contain both 32-bit and 64-bit ARM code. It also completes the download progress, cancellation, and inactivity-timeout improvements prepared after `v1.2.5`.
 
-## macOS 1.2.4 (build 16)
+## macOS 1.2.5 (build 17)
 
-- Treat Apple `5002 / license-exists` during license acquisition as a successful reusable entitlement instead of an error.
-- Continue from a historical license-required failure into download preparation without leaving an error alert on screen.
-- Preserve the existing behavior for genuinely missing licenses and `license-conflict` responses.
-- Add a focused regression for the three license states.
+- Decrypt ARMv7, ARM64, and ARM64_32 images in historical universal apps.
+- Recognize both `LC_ENCRYPTION_INFO` and `LC_ENCRYPTION_INFO_64`.
+- Match each encrypted slice to its SUPF page-key record by CPU type and subtype.
+- Stabilize download progress when parallel transfer falls back to one connection.
+- Add explicit App Store download cancellation and stop after five minutes without byte progress.
 
-## iOS 1.1.3 (build 13)
+## iOS 1.1.4 (build 14)
 
-- Apply the same `license-exists` handling to the iOS acquisition and retry flow.
-- Continue the original failed download after Apple confirms that the current account already owns the app.
-- Keep Chinese and English feedback aligned with the actual outcome.
+- Apply the same FairPlay ARMv7 and nested-image support.
+- Correctly process a universal main executable and nested components that contain only ARMv7 slices.
+- Remove progress backtracking at transfer-stage transitions.
+- Add explicit cancellation for App Store downloads while preserving the original failure record.
 
 ## Why
 
-The original failed record correctly stored the earlier `license required` response. A later acquisition request, however, returned Apple `5002`, indicating that the license existed by then. The app previously surfaced those two states together. The revised flow accepts the newer, authoritative response and continues the retry.
+The previous Swift parser selected only ARM64 Mach-O slices and only recognized the 64-bit encryption command. Historical apps can contain ARMv7, ARM64_32, or ARMv7-only nested extensions. Those valid images could therefore stop the whole operation with the misleading message “The IPA contains no arm64 slice.”
 
 ## Validation
 
-- `bash scripts/test.sh`
-- 975 English translations with localization coverage and dynamic template checks
-- macOS Release build and launch smoke test
-- iOS device Release and simulator builds
-- GitHub Source checks passed on commit `5145646`
+- Synthetic regression decrypts an ARMv7 + ARM64 universal executable and an independent ARMv7-only nested component, checking plaintext and cryptid removal.
+- Go FairPlay tests, offline Swift tests, dependency locks, and release-input checks pass.
+- macOS Release and packaged-app checks pass.
+- iOS unsigned device Release and installation-bundle checks pass.
+- GitHub Source checks and the macOS 15 release-candidate workflow pass.
 
 ## 中文
 
-本版本修复免费 App 下载重试时同时出现“没有授权”和“已经拥有许可证”的矛盾状态。Apple 返回 `5002 / license-exists` 时，现在会视为许可证已可复用并继续原下载。真正缺少许可证以及许可证冲突仍按错误处理。
+本版本新增历史通用应用的 FairPlay 解密支持。程序现在会识别 ARMv7、ARM64 与 ARM64_32 切片，支持 32 位与 64 位加密指令，并按 CPU 类型及子类型选择 SUPF 页密钥。通用主程序和仅含 ARMv7 的嵌套扩展均可处理。
+
+同时完善 App Store 下载进度、显式取消和五分钟无字节进展自动停止，避免进度倒退或传输结束后的阶段闪回。
 
 ## Downloads / 下载
 
-- `IPA-Decrypt-macOS-1.2.4-arm64.dmg` · Apple Silicon · macOS 15+. Ad-hoc signed and not notarized.
-- `IPA-Decrypt-iOS-1.1.3-unsigned.ipa` · iOS 16+. Sign with a method supported by your device before installation.
+- `IPA-Decrypt-macOS-1.2.5-arm64.dmg` · Apple Silicon · macOS 15+. Ad-hoc signed and not notarized.
+- `IPA-Decrypt-iOS-1.1.4-unsigned.ipa` · iOS 16+. Sign with a method supported by your device before installation.
 - `IPA-Decrypt-source.zip` · Source preparation archive. Generated runtime resources must be prepared as described in the build guide.
 - `SHA256SUMS` · SHA-256 checksums for all release assets.
 
-The iOS package remains unsigned. macOS uses an ad-hoc signature and requires the standard Gatekeeper confirmation documented in the installation guide.
+The iOS package is unsigned. macOS uses an ad-hoc signature and requires the standard Gatekeeper confirmation documented in the installation guide.

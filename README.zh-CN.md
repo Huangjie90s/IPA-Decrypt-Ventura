@@ -19,12 +19,12 @@
 
 | 平台 | App 版本 | 安装包 | 系统要求 |
 | --- | --- | --- | --- |
-| macOS | **1.2.4** | [Apple Silicon DMG](https://github.com/Re13orn/IPA-Decrypt/releases/download/v1.2.5/IPA-Decrypt-macOS-1.2.4-arm64.dmg) | Apple Silicon · macOS 15+ |
-| iOS | **1.1.3** | [未签名 IPA](https://github.com/Re13orn/IPA-Decrypt/releases/download/v1.2.5/IPA-Decrypt-iOS-1.1.3-unsigned.ipa) | iOS 16+ · 安装前需有效签名 |
+| macOS | **1.2.5** | [Apple Silicon DMG](https://github.com/Re13orn/IPA-Decrypt/releases/download/v1.2.6/IPA-Decrypt-macOS-1.2.5-arm64.dmg) | Apple Silicon · macOS 15+ |
+| iOS | **1.1.4** | [未签名 IPA](https://github.com/Re13orn/IPA-Decrypt/releases/download/v1.2.6/IPA-Decrypt-iOS-1.1.4-unsigned.ipa) | iOS 16+ · 安装前需有效签名 |
 
 [所有版本与校验文件](https://github.com/Re13orn/IPA-Decrypt/releases) · [安装指南](docs/INSTALLATION.md)
 
-Mac 当前采用 ad-hoc 签名，**未公证**；文件校验和系统打开方式见安装指南。两端版本独立递增；`v1.2.5` 修复 Apple 返回“许可证已存在”时错误中止下载重试的问题。
+Mac 当前采用 ad-hoc 签名，**未公证**；文件校验和系统打开方式见安装指南。两端版本独立递增；`v1.2.6` 新增历史通用应用的 ARMv7 FairPlay 解密，并稳定下载进度与取消流程。
 
 ## 界面语言
 
