@@ -10,6 +10,11 @@ cmp "$root/apps/ios/App/AppLanguagePicker.swift" "$mac/App/AppLanguagePicker.swi
 swiftc -parse-as-library "$mac/App/Localization.swift" "$root/tests/LocalizationTests.swift" -o "$out/localization"
 "$out/localization" "$root/apps/shared/Localization/en.json"
 python3 "$root/scripts/check-localization.py"
+swiftc -parse-as-library -emit-module -emit-library -module-name ZIPFoundation \
+ -o "$out/libZIPFoundation.dylib" "$mac"/Vendor/ZIPFoundation/Sources/ZIPFoundation/*.swift
+swiftc -parse-as-library -I "$out" "$mac/App/FairPlay.swift" "$root/tests/FairPlayArchitectureTests.swift" \
+ -L "$out" -lZIPFoundation -Xlinker -rpath -Xlinker "$out" -framework Security -o "$out/fairplay-architecture"
+"$out/fairplay-architecture" "$mac/Tools/Tests/Fixtures"
 swiftc -parse-as-library "$root/apps/ios/App/StoreEngineFailure.swift" "$root/tests/StoreEngineFailureTests.swift" -o "$out/store-engine-failure"
 "$out/store-engine-failure"
 clang -Wall -Wextra -Werror -Wno-unused-function "$root/tests/dynamic_code_support_tests.c" -o "$out/dynamic-code-support"

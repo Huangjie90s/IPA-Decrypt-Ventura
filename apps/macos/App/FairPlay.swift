@@ -18,11 +18,14 @@ enum FairPlay {
         return archive.contains { $0.path.hasPrefix("Payload/") && $0.path.contains(".app/") }
     }
 
-    private static let cpu: UInt32 = 0x0100000c
+    private static let cpuARM: UInt32 = 0x0000000c
+    private static let cpuARM64: UInt32 = 0x0100000c
+    private static let cpuARM64_32: UInt32 = 0x0200000c
     private static let pageSize = 4096
 
     private struct Slice {
         let base, offset, size, cryptID: Int
+        let cpu: UInt32
         let subtype: UInt32
     }
 
@@ -113,7 +116,7 @@ enum FairPlay {
                 return try file.read(at: Int(position), length: size)
             }
         }
-        guard changed > 0 else { throw LabError("没有找到需要解密的 arm64 Mach-O。") }
+        guard changed > 0 else { throw LabError("没有找到需要解密的 ARM Mach-O。") }
         try FileManager.default.moveItem(at: result, to: destination)
     }
 
@@ -177,35 +180,54 @@ enum FairPlay {
 
     private static func slices(in data: MachOFile) throws -> [Slice] {
         let magic = try data.u32(0, big: true)
-        var machos = [(Int, Int, UInt32)]()
-        if magic == 0xcafebabe || magic == 0xcafebabf {
-            let count = Int(try data.u32(4, big: true))
-            let wide = magic == 0xcafebabf
-            guard (1...16).contains(count) else { throw LabError("无效的 Fat Mach-O。") }
+        var machos = [(base: Int, length: Int, cpu: UInt32, subtype: UInt32)]()
+        if [0xcafebabe, 0xcafebabf, 0xbebafeca, 0xbfbafeca].contains(magic) {
+            let swapped = magic == 0xbebafeca || magic == 0xbfbafeca
+            let wide = magic == 0xcafebabf || magic == 0xbfbafeca
+            let count = Int(try data.u32(4, big: !swapped))
+            guard (1...32).contains(count) else { throw LabError("无效的 Fat Mach-O。") }
+            let entrySize = wide ? 32 : 20
+            guard count <= (data.count - 8) / entrySize else { throw LabError("无效的 Fat Mach-O。") }
+            let tableEnd = 8 + count * entrySize
             for i in 0..<count {
-                let start = 8 + i * (wide ? 32 : 20)
-                if try data.u32(start, big: true) != cpu { continue }
-                let subtype = try data.u32(start + 4, big: true)
-                let offset = wide ? try data.uint(start + 8, bytes: 8, big: true) : UInt64(try data.u32(start + 8, big: true))
-                let size = wide ? try data.uint(start + 16, bytes: 8, big: true) : UInt64(try data.u32(start + 12, big: true))
-                guard offset <= data.count, size <= UInt64(data.count) - offset else { throw LabError("Mach-O 切片越界。") }
-                machos.append((Int(offset), Int(size), subtype))
+                let start = 8 + i * entrySize
+                let cpu = try data.u32(start, big: !swapped)
+                guard isSupportedARM(cpu) else { continue }
+                let subtype = try data.u32(start + 4, big: !swapped)
+                let offset = wide ? try data.uint(start + 8, bytes: 8, big: !swapped)
+                    : UInt64(try data.u32(start + 8, big: !swapped))
+                let size = wide ? try data.uint(start + 16, bytes: 8, big: !swapped)
+                    : UInt64(try data.u32(start + 12, big: !swapped))
+                guard size > 0, offset >= UInt64(tableEnd), offset <= UInt64(data.count),
+                      size <= UInt64(data.count) - offset else { throw LabError("Mach-O 切片越界。") }
+                machos.append((Int(offset), Int(size), cpu, subtype))
             }
-        } else if magic == 0xcffaedfe {
-            machos.append((0, data.count, try data.u32(8)))
+        } else if magic == 0xcffaedfe || magic == 0xcefaedfe {
+            let cpu = try data.u32(4)
+            guard isSupportedARM(cpu) else { throw LabError("不支持该 Mach-O 格式。") }
+            machos.append((0, data.count, cpu, try data.u32(8)))
         } else {
             throw LabError("不支持该 Mach-O 格式。")
         }
-        guard !machos.isEmpty else { throw LabError("IPA 不包含 arm64 切片。") }
-        return try machos.compactMap { base, length, subtype in
-            guard length >= 32 else { throw LabError("无效的 arm64 Mach-O。") }
-            let commands = Int(try data.u32(base + 16))
-            let end = base + 32 + Int(try data.u32(base + 20))
-            guard end <= base + length, commands <= 1000,
-                  try data.u32(base) == 0xfeedfacf, try data.u32(base + 4) == cpu else {
-                throw LabError("无效的 arm64 Mach-O。")
+        guard !machos.isEmpty else { throw LabError("不支持该 Mach-O 格式。") }
+        return try machos.compactMap { base, length, expectedCPU, expectedSubtype in
+            let thinMagic = try data.u32(base)
+            let is64 = thinMagic == 0xfeedfacf
+            guard is64 || thinMagic == 0xfeedface else { throw LabError("无效的 Mach-O 切片。") }
+            let headerSize = is64 ? 32 : 28
+            guard length >= headerSize else { throw LabError("无效的 Mach-O 切片。") }
+            let cpu = try data.u32(base + 4)
+            let subtype = try data.u32(base + 8)
+            guard cpu == expectedCPU, subtype == expectedSubtype, isSupportedARM(cpu),
+                  is64 ? cpu == cpuARM64 : (cpu == cpuARM || cpu == cpuARM64_32) else {
+                throw LabError("不支持该 Mach-O 格式。")
             }
-            var cursor = base + 32
+            let commands = Int(try data.u32(base + 16))
+            let commandBytes = Int(try data.u32(base + 20))
+            guard commandBytes <= length - headerSize else { throw LabError("无效的 Mach-O 切片。") }
+            let end = base + headerSize + commandBytes
+            guard commands <= 1000, commands <= commandBytes / 8 else { throw LabError("无效的 Mach-O 切片。") }
+            var cursor = base + headerSize
             var found: Slice?
             var seen = false
             for _ in 0..<commands {
@@ -213,8 +235,11 @@ enum FairPlay {
                 let command = try data.u32(cursor)
                 let size = Int(try data.u32(cursor + 4))
                 guard size >= 8, cursor + size <= end else { throw LabError("Mach-O 加载指令无效。") }
-                if command == 0x2c {
-                    guard !seen, size >= 24 else { throw LabError("Mach-O 加密指令无效。") }
+                if command == 0x21 || command == 0x2c {
+                    let minimum = command == 0x2c ? 24 : 20
+                    guard command == (is64 ? 0x2c : 0x21), !seen, size >= minimum else {
+                        throw LabError("Mach-O 加密指令无效。")
+                    }
                     seen = true
                     let offset = Int(try data.u32(cursor + 8))
                     let bytes = Int(try data.u32(cursor + 12))
@@ -224,7 +249,8 @@ enum FairPlay {
                               offset + bytes <= length, end <= base + offset else {
                             throw LabError("不支持此 Mach-O 加密区间。")
                         }
-                        found = Slice(base: base, offset: offset, size: bytes, cryptID: cursor + 16, subtype: subtype)
+                        found = Slice(base: base, offset: offset, size: bytes, cryptID: cursor + 16,
+                                      cpu: cpu, subtype: subtype)
                     }
                 }
                 cursor += size
@@ -232,6 +258,10 @@ enum FairPlay {
             guard cursor == end else { throw LabError("Mach-O 加载指令长度不一致。") }
             return found
         }
+    }
+
+    private static func isSupportedARM(_ cpu: UInt32) -> Bool {
+        cpu == cpuARM || cpu == cpuARM64 || cpu == cpuARM64_32
     }
 
     private static func field(_ data: Data, _ name: String, in range: Range<Int>) throws -> Range<Int> {
@@ -277,7 +307,7 @@ enum FairPlay {
         return work.subdata(in: 24..<40)
     }
 
-    private static func record(_ supf: Data, pages required: Int, subtype: UInt32) throws -> Int {
+    private static func record(_ supf: Data, pages required: Int, cpu: UInt32, subtype: UInt32) throws -> Int {
         guard supf.count >= 12, [3, 5].contains(supf[0]),
               ["507", "510", "612"].contains(String(decoding: supf[1..<4], as: UTF8.self)) else {
             throw LabError("不支持此 SUPF 格式。")
@@ -296,14 +326,14 @@ enum FairPlay {
             }
             cursor += length + 4
         }
-        throw LabError("SUPF 缺少对应的 arm64 切片。")
+        throw LabError("SUPF 缺少对应的架构记录。")
     }
 
     private static func decrypt(_ file: MachOFile, slices: [Slice], supf: Data, work: Data) throws {
         let pagesPerBatch = 64
         for slice in slices {
             let count = slice.size / pageSize
-            let start = try record(supf, pages: count, subtype: slice.subtype)
+            let start = try record(supf, pages: count, cpu: slice.cpu, subtype: slice.subtype)
             for first in stride(from: 0, to: count, by: pagesPerBatch) {
                 try Task.checkCancellation()
                 try autoreleasepool {
