@@ -20,12 +20,12 @@ See the [credential guide](docs/en/CREDENTIALS.md) for setup and compatibility.
 
 | Platform | App version | Download | Requirements |
 | --- | --- | --- | --- |
-| macOS | **1.2.5** | [Apple Silicon DMG](https://github.com/Re13orn/IPA-Decrypt/releases/download/v1.2.6/IPA-Decrypt-macOS-1.2.5-arm64.dmg) | Apple Silicon · macOS 15+ |
-| iOS | **1.1.4** | [Unsigned IPA](https://github.com/Re13orn/IPA-Decrypt/releases/download/v1.2.6/IPA-Decrypt-iOS-1.1.4-unsigned.ipa) | iOS 16+ · valid signing required |
+| macOS | **1.2.6** | [Apple Silicon DMG](https://github.com/Re13orn/IPA-Decrypt/releases/download/v1.2.7/IPA-Decrypt-macOS-1.2.6-arm64.dmg) | Apple Silicon · macOS 15+ |
+| iOS | **1.1.5** | [Unsigned IPA](https://github.com/Re13orn/IPA-Decrypt/releases/download/v1.2.7/IPA-Decrypt-iOS-1.1.5-unsigned.ipa) | iOS 16+ · valid signing required |
 
 [All releases and checksums](https://github.com/Re13orn/IPA-Decrypt/releases) · [Installation guide](docs/en/INSTALLATION.md)
 
-Mac releases are ad-hoc signed and **not notarized**. See the installation guide for checksum verification and Apple's instructions for opening downloaded apps. iOS and Mac versions advance independently. Release `v1.2.6` adds ARMv7 FairPlay decryption for historical universal apps and stabilizes download progress and cancellation.
+Mac releases are ad-hoc signed and **not notarized**. See the installation guide for checksum verification and Apple's instructions for opening downloaded apps. iOS and Mac versions advance independently. Release `v1.2.7` adds optional account-metadata redaction for decrypted exports and fixes re-decrypting jobs that already have a previous output.
 
 ## Interface language
 

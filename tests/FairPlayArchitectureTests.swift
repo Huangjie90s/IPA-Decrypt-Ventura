@@ -57,6 +57,7 @@ import ZIPFoundation
             "Payload/Test.app/resource.txt": Data("unchanged".utf8),
         ])
 
+        try Data("stale decrypted output".utf8).write(to: output)
         try FairPlay.decrypt(source: input, destination: output, keys: [credential])
         let result = try Archive(url: output, accessMode: .read)
         let decrypted = try read("Payload/Test.app/Test", from: result)

@@ -1,8 +1,9 @@
 # 更新记录
 
-## 未发布
+## v1.2.7 · macOS 1.2.6 (18) / iOS 1.1.5 (15)
 
 - 处理 [#11](https://github.com/Re13orn/IPA-Decrypt/issues/11)：导出解密 IPA 时可选择生成脱敏副本，移除全部 `SC_Info` 并清除 `iTunesMetadata.plist` 中的 Apple ID、账户、购买者和下载者标识；默认导出、原始 IPA 与独立 `_MASReceipt` 保持不变。
+- 修复已有解密包的任务重新解密时，目标文件已存在导致原子写入被误判为失败的问题；旧解密包在新包完整生成前保持不变。
 
 ## v1.2.6 · macOS 1.2.5 (17) / iOS 1.1.4 (14)
 

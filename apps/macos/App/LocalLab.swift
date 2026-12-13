@@ -1300,7 +1300,6 @@ struct AccountBook: Codable {
     }
 
     func artifact(_ job: LocalJob, clear: Bool) -> URL? {
-        if clear && job.state != .ready { return nil }
         if !clear && job.originalComplete == false { return nil }
         let file = path(for: job, clear: clear)
         return FileManager.default.fileExists(atPath: file.path) ? file : nil

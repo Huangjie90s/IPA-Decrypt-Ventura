@@ -123,7 +123,11 @@ enum FairPlay {
             }
         }
         guard changed > 0 else { throw LabError("没有找到需要解密的 ARM Mach-O。") }
-        try FileManager.default.moveItem(at: result, to: destination)
+        if FileManager.default.fileExists(atPath: destination.path) {
+            _ = try FileManager.default.replaceItemAt(destination, withItemAt: result)
+        } else {
+            try FileManager.default.moveItem(at: result, to: destination)
+        }
     }
 
     static func removingAccountData(source: URL, destination: URL) throws {
