@@ -37,6 +37,13 @@ import ZIPFoundation
         </dict>
         </dict></plist>
         """.utf8)
+        let appInfo = Data("""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <plist version="1.0"><dict>
+        <key>CFBundleShortVersionString</key><string>3.14.1</string>
+        <key>CFBundleVersion</key><string>2718</string>
+        </dict></plist>
+        """.utf8)
         let executable = makeFatMachO(armv7: armv7, arm64: arm64)
         let supf = makeSUPF(entries: [(cpuARM, 9, armRecord), (cpuARM64, 0, arm64Record)])
         let nestedSUPF = makeSUPF(entries: [(cpuARM, 9, armRecord)])
@@ -50,6 +57,7 @@ import ZIPFoundation
             "Payload/Test.app/Test": executable,
             "Payload/Test.app/SC_Info/Test.sinf": sinf,
             "Payload/Test.app/SC_Info/Test.supf": supf,
+            "Payload/Test.app/Info.plist": appInfo,
             "Payload/Test.app/PlugIns/Legacy.appex/Legacy": nestedARMv7,
             "Payload/Test.app/PlugIns/Legacy.appex/SC_Info/Legacy.sinf": sinf,
             "Payload/Test.app/PlugIns/Legacy.appex/SC_Info/Legacy.supf": nestedSUPF,
@@ -59,6 +67,8 @@ import ZIPFoundation
 
         try Data("stale decrypted output".utf8).write(to: output)
         try FairPlay.decrypt(source: input, destination: output, keys: [credential])
+        let bundleMetadata = FairPlay.bundleMetadata(source: output)
+        precondition(bundleMetadata?.appVersion == "3.14.1" && bundleMetadata?.buildVersion == "2718")
         let result = try Archive(url: output, accessMode: .read)
         let decrypted = try read("Payload/Test.app/Test", from: result)
         precondition(decrypted[armv7CryptID..<(armv7CryptID + 4)].allSatisfy { $0 == 0 })

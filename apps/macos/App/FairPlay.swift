@@ -12,10 +12,39 @@ struct LabError: LocalizedError {
 }
 
 enum FairPlay {
+    struct BundleMetadata {
+        let appVersion: String
+        let buildVersion: String?
+    }
+
     // Structural recovery check only; decryption still verifies payload data and licenses.
     static func isCompleteIPA(_ file: URL) -> Bool {
         guard let archive = try? Archive(url: file, accessMode: .read, pathEncoding: nil) else { return false }
         return archive.contains { $0.path.hasPrefix("Payload/") && $0.path.contains(".app/") }
+    }
+
+    static func bundleMetadata(source: URL) -> BundleMetadata? {
+        guard let archive = try? Archive(url: source, accessMode: .read, pathEncoding: nil) else { return nil }
+        for entry in archive {
+            let parts = entry.path.split(separator: "/")
+            guard parts.count == 3, parts[0] == "Payload", parts[1].hasSuffix(".app"),
+                  parts[2] == "Info.plist", entry.type == .file,
+                  let data = try? read(entry, archive: archive, max: 8 * 1024 * 1024),
+                  let plist = try? PropertyListSerialization.propertyList(
+                    from: data, options: [], format: nil
+                  ) as? [String: Any] else { continue }
+            let appVersion = bundleVersionString(plist["CFBundleShortVersionString"])
+            guard let appVersion, !appVersion.isEmpty else { continue }
+            let build = bundleVersionString(plist["CFBundleVersion"]).flatMap { $0.isEmpty ? nil : $0 }
+            return BundleMetadata(appVersion: appVersion, buildVersion: build)
+        }
+        return nil
+    }
+
+    private static func bundleVersionString(_ value: Any?) -> String? {
+        if let value = value as? String { return value }
+        if let value = value as? NSNumber { return value.stringValue }
+        return nil
     }
 
     private static let cpuARM: UInt32 = 0x0000000c

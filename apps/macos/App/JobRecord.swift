@@ -54,8 +54,14 @@ struct LocalJob: Codable, Identifiable {
     var storeApp: AppResult?
     var betaBundle: String?
     var originalComplete: Bool?
+    var appVersion: String? = nil
+    var buildVersion: String? = nil
 
     var flow: Flow? { Flow(rawValue: source) }
+    var versionTitle: String? {
+        guard let appVersion else { return nil }
+        return buildVersion.map { "\(appVersion) (\($0))" } ?? appVersion
+    }
     var needsStoreLicense: Bool {
         flow == .store && note?.hasPrefix("当前账户没有此 App 的授权。") == true
     }
@@ -108,6 +114,7 @@ enum JobListFilter: String, CaseIterable, Identifiable {
         case .completed: stateMatches = job.state == .ready
         }
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return stateMatches && (term.isEmpty || [job.name, job.source, job.version ?? "", job.storeApp?.bundleId ?? "", job.betaBundle ?? ""].contains { $0.localizedStandardContains(term) })
+        return stateMatches && (term.isEmpty || [job.name, job.source, job.appVersion ?? "", job.buildVersion ?? "",
+            job.version ?? "", job.storeApp?.bundleId ?? "", job.betaBundle ?? ""].contains { $0.localizedStandardContains(term) })
     }
 }

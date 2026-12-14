@@ -234,7 +234,13 @@ struct AccountBook: Codable {
         if let data = try? Data(contentsOf: history), let saved = try? JSONDecoder().decode([LocalJob].self, from: data) {
             jobs = saved.map { job in
                 let check = FairPlay.isCompleteIPA(path(for: job, clear: false))
-                return job.recovered(originalIsComplete: check)
+                var recovered = job.recovered(originalIsComplete: check)
+                if check, recovered.appVersion == nil || recovered.buildVersion == nil,
+                   let metadata = FairPlay.bundleMetadata(source: path(for: job, clear: false)) {
+                    recovered.appVersion = metadata.appVersion
+                    recovered.buildVersion = metadata.buildVersion
+                }
+                return recovered
             }
             persist()
         }
@@ -1389,10 +1395,18 @@ struct AccountBook: Codable {
     }
 
     private func received(_ job: LocalJob) async throws {
-        guard FairPlay.isCompleteIPA(path(for: job, clear: false)) else {
+        let source = path(for: job, clear: false)
+        guard FairPlay.isCompleteIPA(source) else {
             throw LabError("下载或导入的原包不完整，或不是有效的 IPA。请重新下载或导入。")
         }
-        if let index = jobs.firstIndex(where: { $0.id == job.id }) { jobs[index].originalComplete = true }
+        let metadata = FairPlay.bundleMetadata(source: source)
+        if let index = jobs.firstIndex(where: { $0.id == job.id }) {
+            jobs[index].originalComplete = true
+            if let metadata {
+                jobs[index].appVersion = metadata.appVersion
+                jobs[index].buildVersion = metadata.buildVersion
+            }
+        }
         set(job.id, .imported)
         let receivedJob = jobs.first(where: { $0.id == job.id }) ?? job
         if !candidateKeys(for: receivedJob).isEmpty { try await decrypt(receivedJob) }

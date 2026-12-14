@@ -433,7 +433,13 @@ struct VersionSelection: Identifiable { let app: AppResult; let versions: StoreV
             else { List(visibleJobs) { job in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack { Image(systemName: job.state == .ready ? "checkmark.circle.fill" : job.state == .failed ? "exclamationmark.circle" : "doc.zipper").foregroundStyle(job.state == .ready ? Color.green : .secondary); Text(job.name).font(.headline); Spacer(); Text(L10n.text(job.state.title)).foregroundStyle(.secondary) }
-                    Text(L10n.text(job.source + (job.version.map { " · " + $0 } ?? ""))).font(.caption).foregroundStyle(.secondary)
+                    Text(L10n.text(job.source)).font(.caption).foregroundStyle(.secondary)
+                    if let version = job.versionTitle {
+                        Text(L10n.format("App 版本 {0}", [L10n.text(version)])).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let version = job.version {
+                        Text(L10n.format("版本 ID {0}", [L10n.value(version)])).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
                     if let account = job.credentialOwner { Text(L10n.text("下载账户 · ") + L10n.text(account)).font(.caption).foregroundStyle(.secondary) }
                     if let progress = model.downloads[job.id] {
                         Text(L10n.text(progress.preparingPackage ? "正在整理 IPA 文件…" : progress.transferring ? "正在下载原包…" : "正在获取下载信息…"))

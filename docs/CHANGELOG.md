@@ -1,5 +1,9 @@
 # 更新记录
 
+## 未发布
+
+- 处理记录新增从 IPA `Info.plist` 读取的真实 App 版本与构建号；下载、TestFlight、本地导入及历史版本任务会持久化版本，旧记录在下次启动时从现有原包自动补齐。列表搜索同时支持这些版本字段。
+
 ## v1.2.7 · macOS 1.2.6 (18) / iOS 1.1.5 (15)
 
 - 处理 [#11](https://github.com/Re13orn/IPA-Decrypt/issues/11)：导出解密 IPA 时可选择生成脱敏副本，移除全部 `SC_Info` 并清除 `iTunesMetadata.plist` 中的 Apple ID、账户、购买者和下载者标识；默认导出、原始 IPA 与独立 `_MASReceipt` 保持不变。

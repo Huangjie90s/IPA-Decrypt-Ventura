@@ -701,6 +701,7 @@
   "版本 ID ": "Version ID ",
   "版本 ID {0}": "Version ID {0}",
   "版本 ID 只能包含数字。": "Version ID must contain digits only.",
+  "App 版本 {0}": "App Version {0}",
   "状态": "Status",
   "生活": "Lifestyle",
   "用于此 IPA": "For This IPA",

@@ -454,8 +454,11 @@ import UniformTypeIdentifiers
                 VStack(alignment: .leading, spacing: 4) {
                     Text(job.name).font(.headline)
                     Text(L10n.format("{0} · {1}", [L10n.value(job.source), L10n.value(job.state.title)])).font(.subheadline).foregroundStyle(.secondary)
+                    if let version = job.versionTitle {
+                        Text(L10n.format("App 版本 {0}", [L10n.text(version)])).font(.caption).foregroundStyle(.secondary)
+                    }
                     if let version = job.version {
-                        Text(L10n.format("版本 ID {0}", [L10n.value(version)])).font(.caption).foregroundStyle(.secondary)
+                        Text(L10n.format("版本 ID {0}", [L10n.value(version)])).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     }
                 }
                 Spacer(minLength: 0)
