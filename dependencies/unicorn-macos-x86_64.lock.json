@@ -1,0 +1,7 @@
+{
+  "version": "2.1.4",
+  "url": "https://files.pythonhosted.org/packages/c8/a7/92b47771e2107a201632a199cec91e8a81ee8a071ca6b7e7d600d8c61ac9/unicorn-2.1.4-cp37-abi3-macosx_10_9_x86_64.whl",
+  "sha256": "2a6f738fab5fabffa56af1e7bbf16ea1e91466c342f8dc64f125bd70f36c6b80",
+  "member": "unicorn/lib/libunicorn.2.dylib",
+  "library_sha256": "51c4a6f3ce22628ecd3acd1c49b921a818ffb989ca2c473134cc7eb06094f256"
+}

@@ -41,7 +41,7 @@ import UniformTypeIdentifiers
             }.padding()
             Divider()
             if model.credentials.isEmpty {
-                ContentUnavailableView {
+                CompatUnavailableView {
                     Label(L10n.text("获取用于解密的凭据"), systemImage: "key")
                 } description: {
                     Text(L10n.text("这台 Mac 已安装商店中的 iPhone / iPad App，可尝试本机提取；有越狱设备可提取 credential.bin。"))
@@ -54,7 +54,7 @@ import UniformTypeIdentifiers
                 VStack(spacing: 0) {
                     TextField(L10n.text("搜索 Apple ID、名称或指纹"), text: $query).textFieldStyle(.roundedBorder).padding(12)
                     if groups.isEmpty {
-                        ContentUnavailableView(L10n.text("没有匹配的凭据"), systemImage: "magnifyingglass", description: Text(L10n.text("尝试其他 Apple ID、名称或指纹。")))
+                        CompatUnavailableView(L10n.text("没有匹配的凭据"), systemImage: "magnifyingglass", description: Text(L10n.text("尝试其他 Apple ID、名称或指纹。")))
                     }
                     List(selection: $selected) {
                         ForEach(groups) { group in LocalizedScope {
@@ -84,7 +84,7 @@ import UniformTypeIdentifiers
                         CredentialDetail(model: model, record: record) { status = $0 }
                             .id(record.id)
                     } else {
-                        ContentUnavailableView(L10n.text("选择一个凭据"), systemImage: "key", description: Text(L10n.text("左侧按 Apple ID 列出凭据，未绑定的凭据单独显示。")))
+                        CompatUnavailableView(L10n.text("选择一个凭据"), systemImage: "key", description: Text(L10n.text("左侧按 Apple ID 列出凭据，未绑定的凭据单独显示。")))
                     }
                 }.frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -95,8 +95,8 @@ import UniformTypeIdentifiers
             CredentialImportSheet(model: model, incoming: pendingFile) { id in selected = id; query = ""; status = "凭据已保存。" }
         }
         .onAppear { if selected == nil { selected = model.credentials.first?.id }; receiveIncoming() }
-        .onChange(of: incomingFile) { receiveIncoming() }
-        .onChange(of: model.credentials.map(\.id)) {
+        .onChange(of: incomingFile) { _ in receiveIncoming() }
+        .onChange(of: model.credentials.map(\.id)) { _ in
             if !model.credentials.contains(where: { $0.id == selected }) { selected = model.credentials.first?.id }
         }
     }
@@ -189,7 +189,7 @@ import UniformTypeIdentifiers
             Section { Button(L10n.text("删除此凭据…"), systemImage: "trash", role: .destructive) { deleting = true } }
         }.formStyle(.grouped)
         .onAppear { name = record.label ?? "" }
-        .onChange(of: record.label) { name = record.label ?? "" }
+        .onChange(of: record.label) { _ in name = record.label ?? "" }
         .onDisappear { reveal = false }
         .sheet(isPresented: $assigning) { CredentialAssignment(model: model, record: record, status: status) }
         .alert(L10n.text("删除此凭据记录？"), isPresented: $deleting) {

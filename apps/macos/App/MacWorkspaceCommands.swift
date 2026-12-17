@@ -9,8 +9,9 @@ import SwiftUI
     private var observers: [NSObjectProtocol] = []
 
     static var hasModal: Bool {
-        NSApp.modalWindow?.isVisible == true || NSApp.keyWindow?.sheetParent != nil ||
-            NSApp.keyWindow?.attachedSheet?.isVisible == true || NSApp.mainWindow?.attachedSheet?.isVisible == true
+        let app = NSApplication.shared
+        return app.modalWindow?.isVisible == true || app.keyWindow?.sheetParent != nil ||
+            app.keyWindow?.attachedSheet?.isVisible == true || app.mainWindow?.attachedSheet?.isVisible == true
     }
     private init() {
         for name in [NSWindow.willBeginSheetNotification, NSWindow.didEndSheetNotification,

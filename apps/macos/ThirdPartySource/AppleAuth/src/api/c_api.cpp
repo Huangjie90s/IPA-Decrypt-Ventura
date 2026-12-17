@@ -151,7 +151,8 @@ aauth_status aauth_srp_complete(const aauth_srp* session, const char* user, cons
                 server_size <= 257);
         auto proof = session->value.complete(user, password, view(salt, salt_size),
                                              view(server, server_size), iterations, protocol);
-        auto result = std::make_unique<aauth_srp_proof>(proof);
+        auto result = std::make_unique<aauth_srp_proof>();
+        result->value = proof;
         *output = result.release();
     });
 }

@@ -123,16 +123,16 @@ struct VersionSelection: Identifiable { let app: AppResult; let versions: StoreV
             canNavigate: !deviceBusy && !presentingSheet,
             canRefresh: !presentingSheet && ((page == .store && !searchLoading && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) || (page == .beta && model.action == nil && model.betaConnected)),
             canImport: !presentingSheet && !deviceBusy))
-        .onChange(of: model.accounts.activeBeta) { tests = []; testsLoaded = false; testsProblem = nil; testsNeedReauth = false }
-        .onChange(of: model.country) {
+        .onChange(of: model.accounts.activeBeta) { _ in tests = []; testsLoaded = false; testsProblem = nil; testsNeedReauth = false }
+        .onChange(of: model.country) { _ in
             catalogTask?.cancel(); searchRequest.invalidate(); searchLoading = false
             results = []; selectedApp = nil; searched = false; searchProblem = nil
         }
         .onDisappear { catalogTask?.cancel() }
-        .onChange(of: model.askingCode) { updateVerificationPresentation() }
-        .onChange(of: modalContext.modal) { updateVerificationPresentation() }
-        .onChange(of: model.action) { continueWhenIdle() }
-        .onChange(of: presentingSheet) { continueWhenIdle() }
+        .onChange(of: model.askingCode) { _ in updateVerificationPresentation() }
+        .onChange(of: modalContext.modal) { _ in updateVerificationPresentation() }
+        .onChange(of: model.action) { _ in continueWhenIdle() }
+        .onChange(of: presentingSheet) { _ in continueWhenIdle() }
         .onOpenURL { url in
             guard ["ipa", "bin"].contains(url.pathExtension.lowercased()) else { return }
             guard !presentingSheet && NSApp.keyWindow?.sheetParent == nil && NSApp.keyWindow?.attachedSheet == nil else {
@@ -238,7 +238,7 @@ struct VersionSelection: Identifiable { let app: AppResult; let versions: StoreV
             }, cancel: { downloadPreparation = nil })
         }
         .sheet(isPresented: $login, onDismiss: resumeAccountActions) { MacAccounts(model: model, beta: $loginBeta) }
-        .onChange(of: model.storeConnected) { if model.storeConnected && pendingStoreRequest != nil && login { login = false } }
+        .onChange(of: model.storeConnected) { _ in if model.storeConnected && pendingStoreRequest != nil && login { login = false } }
         .sheet(isPresented: $workspaceVerification, onDismiss: { model.finishCode(nil) }) {
             MacVerification(model: model)
         }
@@ -307,7 +307,7 @@ struct VersionSelection: Identifiable { let app: AppResult; let versions: StoreV
                 }.padding(12).background(Color.orange.opacity(0.08))
             }
             if searchLoading && results.isEmpty { Spacer(); ProgressView(L10n.text("正在搜索 App Store…")); Spacer() }
-            else if results.isEmpty { ContentUnavailableView(L10n.text(searched ? "未找到应用" : "查找 App Store 应用"), systemImage: "magnifyingglass", description: Text(L10n.text(searched ? "请尝试其他名称、应用链接或商店地区。" : "输入应用名称、App ID、Bundle ID 或 App Store 链接。")))
+            else if results.isEmpty { CompatUnavailableView(L10n.text(searched ? "未找到应用" : "查找 App Store 应用"), systemImage: "magnifyingglass", description: Text(L10n.text(searched ? "请尝试其他名称、应用链接或商店地区。" : "输入应用名称、App ID、Bundle ID 或 App Store 链接。")))
                 .frame(maxWidth: .infinity, maxHeight: .infinity) }
             else {
                 HStack {
@@ -343,11 +343,6 @@ struct VersionSelection: Identifiable { let app: AppResult; let versions: StoreV
                         }
                     }
                 }
-                .onKeyPress(.return) {
-                    guard let app = results.first(where: { $0.id == selectedApp }) else { return .ignored }
-                    detail = AppSelection(app: app, country: model.country)
-                    return .handled
-                }
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear {
@@ -370,7 +365,7 @@ struct VersionSelection: Identifiable { let app: AppResult; let versions: StoreV
             }
             Group {
             if !model.betaConnected {
-                ContentUnavailableView {
+                CompatUnavailableView {
                     Label(L10n.text("登录 TestFlight"), systemImage: "paperplane")
                 } description: {
                     Text(L10n.text("使用已加入测试的 Apple 账户读取应用列表。"))
@@ -380,7 +375,7 @@ struct VersionSelection: Identifiable { let app: AppResult; let versions: StoreV
             } else if model.action == "正在读取测试目录" {
                 Spacer(); ProgressView(L10n.text("正在读取测试列表…")); Spacer()
             } else if tests.isEmpty {
-                ContentUnavailableView {
+                CompatUnavailableView {
                     Label(L10n.text(testsProblem != nil ? "无法读取测试列表" : testsLoaded ? "暂无可用测试" : "读取测试列表"), systemImage: testsProblem != nil ? "exclamationmark.circle" : "paperplane")
                 } description: {
                     Text(L10n.text(testsProblem ?? (testsLoaded ? "当前账户未返回可用的测试 App，可更换账户或稍后刷新。" : "刷新列表以查看此账户加入的测试。")))
@@ -422,9 +417,9 @@ struct VersionSelection: Identifiable { let app: AppResult; let versions: StoreV
             }.padding()
             Divider()
             Group {
-            if model.jobs.isEmpty { ContentUnavailableView(L10n.text("尚无处理记录"), systemImage: "tray", description: Text(L10n.text("从商店下载或导入本地 IPA 后，进度与结果会显示在这里。"))) }
+            if model.jobs.isEmpty { CompatUnavailableView(L10n.text("尚无处理记录"), systemImage: "tray", description: Text(L10n.text("从商店下载或导入本地 IPA 后，进度与结果会显示在这里。"))) }
             else if visibleJobs.isEmpty {
-                ContentUnavailableView {
+                CompatUnavailableView {
                     Label(L10n.text("没有匹配的记录"), systemImage: "line.3.horizontal.decrease.circle")
                 } description: { Text(L10n.text("尝试其他关键词或切换处理状态。")) } actions: {
                     Button(L10n.text("显示全部记录")) { historyQuery = ""; historyFilter = .all }
@@ -761,7 +756,7 @@ struct VersionSelection: Identifiable { let app: AppResult; let versions: StoreV
             if email.isEmpty { email = model.activeProfile(beta: beta)?.email ?? "" }
             addingAccount = profiles.isEmpty
         }
-        .onChange(of: beta) {
+        .onChange(of: beta) { _ in
             email = model.activeProfile(beta: beta)?.email ?? ""
             password = ""
             code = ""
@@ -774,7 +769,7 @@ struct VersionSelection: Identifiable { let app: AppResult; let versions: StoreV
             diagnostic = nil
             success = nil
         }
-        .onChange(of: email) { password = ""; code = ""; reveal = false; storeSMS = false; problem = nil; diagnostic = nil; success = nil }
+        .onChange(of: email) { _ in password = ""; code = ""; reveal = false; storeSMS = false; problem = nil; diagnostic = nil; success = nil }
         .onDisappear { password = ""; code = ""; reveal = false }
         .confirmationDialog(L10n.format("移除当前 {0} 账户？", [L10n.text(service)]), isPresented: $removingAccount) {
             Button(L10n.text("移除账户"), role: .destructive) {
@@ -1137,7 +1132,7 @@ struct VersionSelection: Identifiable { let app: AppResult; let versions: StoreV
                Storefronts.country(for: model.activeProfile(beta: false)?.storefront) == model.country { names[latest] = name }
         }
         .task(id: selected) { if !selected.isEmpty && names[selected] == nil { await readName(selected) } }
-        .onChange(of: target) {
+        .onChange(of: target) { _ in
             if nameRequestTarget != target { nameRequest.invalidate(); loading = false; problem = nil }
         }
         .onDisappear { nameRequest.invalidate() }

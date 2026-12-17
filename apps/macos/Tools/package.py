@@ -7,6 +7,7 @@ import json
 import tarfile
 import shutil
 import subprocess
+import platform
 
 BASE = Path(__file__).resolve().parents[1]
 ROOT = BASE.parents[1]
@@ -27,7 +28,9 @@ for language in (ROOT / "apps/shared/LocalizedInfo").iterdir():
     shutil.copytree(language, resources / language.name)
 # Keep the upstream wheel intact: modifying/signing its dylib changes the hash
 # expected by ipatool. The app verifies and installs the original bytes locally.
-unicorn_lock = json.loads((ROOT / 'dependencies/unicorn-macos-arm64.lock.json').read_text())
+arch = os.environ.get('IPA_MAC_ARCH', platform.machine())
+unicorn_lock = json.loads((ROOT / f'dependencies/unicorn-macos-{arch}.lock.json').read_text())
+deployment = os.environ.get('IPA_MACOS_DEPLOYMENT_TARGET', '13.0')
 unicorn_archive = WORK / 'store-runtime/unicorn.whl'
 if not unicorn_archive.is_file() or hashlib.sha256(unicorn_archive.read_bytes()).hexdigest() != unicorn_lock['sha256']:
     raise SystemExit('Missing/invalid pinned Unicorn archive; run scripts/bootstrap-unicorn.py --work .build-work/store-runtime')
@@ -88,7 +91,7 @@ while queue:
         relative = os.path.relpath(dest, binary.parent)
         subprocess.run(['install_name_tool','-change',dependency,'@loader_path/' + relative,str(binary)], check=True)
 
-info = dict(CFBundleExecutable='IPADecryptMac', CFBundleIdentifier='local.ipadecrypt.mac', CFBundleName='IPA 解密', CFBundleDisplayName='IPA 解密', CFBundlePackageType='APPL', CFBundleLocalizations=['en', 'zh-Hans'], CFBundleIconFile='AppIcon', CFBundleShortVersionString='1.2.6', CFBundleVersion='18', LSMinimumSystemVersion='15.0', NSHighResolutionCapable=True, LSMultipleInstancesProhibited=True, NSPrincipalClass='NSApplication', NSLocalNetworkUsageDescription='允许局域网设备下载你主动分享的 IPA。', NSAppTransportSecurity=dict(NSAllowsLocalNetworking=True), CFBundleDocumentTypes=[dict(CFBundleTypeName='IPA 与 FairPlay 凭据',CFBundleTypeRole='Viewer',LSHandlerRank='Alternate',LSItemContentTypes=['public.data'])])
+info = dict(CFBundleExecutable='IPADecryptMac', CFBundleIdentifier='local.ipadecrypt.mac', CFBundleName='IPA 解密', CFBundleDisplayName='IPA 解密', CFBundlePackageType='APPL', CFBundleLocalizations=['en', 'zh-Hans'], CFBundleIconFile='AppIcon', CFBundleShortVersionString='1.2.6', CFBundleVersion='18', LSMinimumSystemVersion=deployment, NSHighResolutionCapable=True, LSMultipleInstancesProhibited=True, NSPrincipalClass='NSApplication', NSLocalNetworkUsageDescription='允许局域网设备下载你主动分享的 IPA。', NSAppTransportSecurity=dict(NSAllowsLocalNetworking=True), CFBundleDocumentTypes=[dict(CFBundleTypeName='IPA 与 FairPlay 凭据',CFBundleTypeRole='Viewer',LSHandlerRank='Alternate',LSItemContentTypes=['public.data'])])
 (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
 with tarfile.open(ROOT / 'apps/ios/Tools/ipatool/unicorn/unicorn-2.1.4.tgz') as source:
     for name in ['COPYING', 'COPYING.LGPL2', 'COPYING_GLIB', 'qemu/COPYING', 'qemu/COPYING.LIB', 'qemu/LICENSE']:

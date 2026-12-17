@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tarfile
 import os
+import platform
 
 BASE=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser();p.add_argument('--work',type=Path,required=True);a=p.parse_args();w=a.work.resolve();w.mkdir(parents=True,exist_ok=True)
@@ -13,7 +14,10 @@ def run(*args,**kwargs): subprocess.run([str(x) for x in args],check=True,**kwar
 jsonconfig=w/'json-package';jsonconfig.mkdir(exist_ok=True)
 (jsonconfig/'nlohmann_jsonConfig.cmake').write_text('add_library(nlohmann_json::nlohmann_json INTERFACE IMPORTED)\nset_target_properties(nlohmann_json::nlohmann_json PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "'+str(source/'nlohmann_json/single_include')+'")\n')
 (jsonconfig/'nlohmann_jsonConfigVersion.cmake').write_text('set(PACKAGE_VERSION "3.12.0")\nset(PACKAGE_VERSION_COMPATIBLE TRUE)\n')
-flags=['-G' ,'Ninja','-DCMAKE_BUILD_TYPE=Release','-DBUILD_SHARED_LIBS=OFF','-DCMAKE_OSX_ARCHITECTURES=arm64','-DCMAKE_OSX_DEPLOYMENT_TARGET=15.0']
+arch=os.environ.get('IPA_MAC_ARCH',platform.machine())
+goarch={'x86_64':'amd64','amd64':'amd64','arm64':'arm64'}.get(arch,arch)
+deployment=os.environ.get('IPA_MACOS_DEPLOYMENT_TARGET','13.0')
+flags=['-G','Unix Makefiles','-DCMAKE_BUILD_TYPE=Release','-DBUILD_SHARED_LIBS=OFF',f'-DCMAKE_OSX_ARCHITECTURES={arch}',f'-DCMAKE_OSX_DEPLOYMENT_TARGET={deployment}']
 mb=w/'mbedtls-3.6.5'
 if not mb.exists():
     with tarfile.open(source/'mbedtls-3.6.5.tar.bz2') as t: t.extractall(w,filter='data')
@@ -33,9 +37,9 @@ run('xcodebuild','-create-xcframework','-library',w/'libapple_auth.a','-headers'
 target=BASE/'Vendor/AppleAuth/Artifacts/apple_auth.xcframework'
 if target.exists(): shutil.rmtree(target)
 shutil.copytree(artifact,target)
-env=dict(os.environ,MACOSX_DEPLOYMENT_TARGET='15.0',CGO_CFLAGS='-mmacosx-version-min=15.0',CGO_LDFLAGS='-mmacosx-version-min=15.0',CGO_ENABLED='1',GOOS='darwin',GOARCH='arm64')
+env=dict(os.environ,MACOSX_DEPLOYMENT_TARGET=deployment,CGO_CFLAGS=f'-mmacosx-version-min={deployment}',CGO_LDFLAGS=f'-mmacosx-version-min={deployment}',CGO_ENABLED='1',GOOS='darwin',GOARCH=goarch,GOTOOLCHAIN='local')
 run('go','build','-trimpath','-ldflags=-s -w','-buildmode=c-archive','-o',BASE/'Vendor/libipatool.a','./ipalabbridge',cwd=source/'ipatool',env=env)
-helper_env=dict(os.environ,GOOS='darwin',GOARCH='arm64',CGO_ENABLED='0',GOTOOLCHAIN='go1.26.5')
+helper_env=dict(os.environ,GOOS='darwin',GOARCH=goarch,CGO_ENABLED='0',GOTOOLCHAIN='local')
 helper_env.pop('GOROOT',None)
 run('go','build','-buildvcs=false','-trimpath','-ldflags=-s -w','-o',BASE/'Vendor/unfairplay','./cmd/unfairplay',cwd=source/'UnfairPlay',env=helper_env)
 print('Native libraries rebuilt')

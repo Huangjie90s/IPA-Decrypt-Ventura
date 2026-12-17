@@ -259,9 +259,9 @@ enum ExtractorProcess {
                 if let output { HStack { Button(L10n.text("导出 credential.bin…")) { export(output) }; Button(L10n.text("在 Finder 中显示")) { NSWorkspace.shared.activateFileViewerSelecting([output]) } } }
             }
         }.formStyle(.grouped).onDisappear { if let snapshotFolder, !busy { try? FileManager.default.removeItem(at: snapshotFolder) }; revealPassword = false; revealRootPassword = false; if !busy && !testing { password = ""; rootPassword = "" } }.disabled(model.action != nil && !busy && !testing).task { if devices.isEmpty { discover() }; if license == nil { owner = model.activeProfile(beta: false)?.owner ?? model.activeProfile(beta: true)?.owner; selectAccountTarget() } }
-        .onChange(of: signature) { installed = []; selectedLicenseID = nil; selectedCredentialID = nil; failures = [:]; scannedSignature = nil; output = nil; status = nil }
-        .onChange(of: owner) { selectAccountTarget() }
-        .onChange(of: targetJob) { if let job = accountJobs.first(where: { $0.id == targetJob }), let url = model.artifact(job, clear: false) { externalSource = false; inspect(url) } else if !externalSource { resetTarget() } }
+        .onChange(of: signature) { _ in installed = []; selectedLicenseID = nil; selectedCredentialID = nil; failures = [:]; scannedSignature = nil; output = nil; status = nil }
+        .onChange(of: owner) { _ in selectAccountTarget() }
+        .onChange(of: targetJob) { _ in if let job = accountJobs.first(where: { $0.id == targetJob }), let url = model.artifact(job, clear: false) { externalSource = false; inspect(url) } else if !externalSource { resetTarget() } }
     }
     private var confirmedGroups: [InstalledCredentialGroup] { InstalledCredentialGroup.make(installed).filter { $0.credentialID != nil } }
     private var pendingSupported: [InstalledLicense] { installed.filter { $0.supported && $0.credentialMatch == nil } }

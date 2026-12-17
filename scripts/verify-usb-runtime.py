@@ -9,7 +9,7 @@ def verify(prefix):
  receipt=json.loads(receipt_path.read_text()) if receipt_path.exists() else None
  if receipt:
   digest=hashlib.sha256((ROOT/'dependencies/usb-macos-arm64.lock.json').read_bytes()).hexdigest()
-  if receipt.get('schema')!=1 or receipt.get('minimum_os')!='15.0' or receipt.get('source_lock_sha256')!=digest:raise SystemExit('USB build receipt does not match locked sources')
+  if receipt.get('schema')!=1 or receipt.get('source_lock_sha256')!=digest:raise SystemExit('USB build receipt does not match locked sources')
   expected={x['member']:x['sha256'] for x in receipt['binaries']}
   if set(expected)!={x['member'] for x in lock['binaries']}:raise SystemExit('USB build receipt member set differs from lock')
  else:

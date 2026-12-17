@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Check a complete app's runtime resources and Mach-O dependencies, without Apple login."""
-import argparse,hashlib,json,os,plistlib,re,stat,subprocess,tempfile,zipfile
+import argparse,hashlib,json,os,platform,plistlib,re,stat,subprocess,tempfile,zipfile
 from pathlib import Path
 MAGIC={b'\xcf\xfa\xed\xfe',b'\xfe\xed\xfa\xcf',b'\xca\xfe\xba\xbe',b'\xbe\xba\xfe\xca',b'\xca\xfe\xba\xbf'}
 class InvalidBundle(Exception):pass
@@ -52,7 +52,8 @@ def inspect(app,platform,*,proof_lock=None):
   require(path.name not in private,'User state included in app: '+path.name)
   if path.is_symlink():require(path.resolve().is_relative_to(app),'Symlink escapes bundle: '+path.name)
  if platform=='macos':
-  proof=proof_lock if proof_lock is not None else json.loads((Path(__file__).resolve().parents[1]/'dependencies/unicorn-macos-arm64.lock.json').read_text())
+  arch=os.environ.get('IPA_MAC_ARCH',__import__('platform').machine())
+  proof=proof_lock if proof_lock is not None else json.loads((Path(__file__).resolve().parents[1]/f'dependencies/unicorn-macos-{arch}.lock.json').read_text())
   wheel=resources/'StoreRuntime/unicorn.whl'
   require(wheel.is_file(),'Missing Store proof engine archive')
   require(hashlib.sha256(wheel.read_bytes()).hexdigest()==proof['sha256'],'Changed Store proof engine archive')
@@ -76,7 +77,7 @@ def inspect(app,platform,*,proof_lock=None):
   if platform=='macos' and binary.suffix=='.ios':helpers+=1;continue
   binaries+=1
   arch=subprocess.check_output(['lipo','-archs',str(binary)],text=True).split()
-  require('arm64' in arch,'arm64 slice missing: '+binary.name)
+  require(os.environ.get('IPA_MAC_ARCH',__import__('platform').machine()) in arch,os.environ.get('IPA_MAC_ARCH',__import__('platform').machine())+' slice missing: '+binary.name)
   load=subprocess.check_output(['otool','-l',str(binary)],text=True)
   targets=re.findall(r'cmd LC_BUILD_VERSION\n\s+cmdsize \d+\n\s+platform (\d+)',load)
   require(all(x==('1' if platform=='macos' else '2') for x in targets),'Wrong binary platform: '+binary.name)

@@ -3,8 +3,8 @@ import CryptoKit
 import ZIPFoundation
 
 enum StoreRuntime {
-    static let archiveHash = "d6c93e0f60328d8f4a1792af3f834137a28050fcc2305f2ec01efe8558a9844e"
-    static let libraryHash = "7207c8e3d7a63118fb0bca73e01816797fd51b1d8a39a4cbc7abfd562ee59c85"
+    static let archiveHash = "2a6f738fab5fabffa56af1e7bbf16ea1e91466c342f8dc64f125bd70f36c6b80"
+    static let libraryHash = "51c4a6f3ce22628ecd3acd1c49b921a818ffb989ca2c473134cc7eb06094f256"
     static func digest(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
     enum Failure: LocalizedError {
         case missing, invalid, cache, engine(String)
